@@ -1,0 +1,126 @@
+# =====================================================================
+# device.yaml  --  configuration for the ADB device-certification suite
+# Edit the values marked  <-- EDIT  before your first run.
+# =====================================================================
+
+# --- Witness (the device that RECEIVES the SMS/MMS/call) -------------
+witness:
+  msisdn: "+15550001234"          # <-- EDIT: witness device phone number (E.164)
+  label: "Witness handset"
+
+# --- Device Under Test (DUT) ----------------------------------------
+device:
+  serial: null                    # null = auto-detect single device, or set ANDROID_SERIAL
+  unlock_pin: null                # e.g. "1234" if the DUT has a PIN keyguard
+  spec:
+    make: "Samsung"               # <-- EDIT to match the handset
+    model: "Galaxy A54"
+    android_version: "14"
+    imei: ""
+    notes: "DUT for network certification run"
+
+# --- Clean-state thresholds (script 01) -----------------------------
+clean_state:
+  battery:
+    min_pct: 5                    # battery must be at least 5 %
+  storage:
+    min_free_pct: 9               # free storage must be > 9 %
+  signal:
+    min_dbm: -110                 # closer to 0 = stronger; >= this passes
+  expect:
+    unlocked: true
+    wifi_on: false                # Wi-Fi must be OFF
+    dnd_off: true                 # Do Not Disturb must be OFF
+  volume:
+    stream_index: 3               # 3 = STREAM_MUSIC/media
+    target_pct: null              # null = report only; set e.g. 50 to enforce +/-10%
+
+# --- Timeouts / dwell (seconds) so you can watch the device ---------
+timeouts:
+  adb_cmd: 60
+  short_dwell: 5
+  action_dwell: 10                # pause after launching an app
+  call_duration: 20               # hold the call this long before hang-up
+  data_page_load: 15
+
+# --- Message content ------------------------------------------------
+messages:
+  sms_body: "Make a Difference, Community, Agility, and foundational pillars of Honesty, integrity, and respect"
+  # long SMS: fixed multi-line body (exceeds 160 chars -> multipart)
+  long_sms_body: |-
+    * Make a Difference: Focuses on personal accountability, pride in work, and valuing insights from every team member.
+    * Community: Centers on creating a positive impact through contributions and being a reliable partner for customers and the province.
+    * Agility: Highlights adapting approaches to match new technology and changing customer needs with flexibility.
+    * Foundational Values: Built firmly on everyday honesty, strong integrity, and mutual respect.
+  mms_body: "CERT MMS test {ts}"
+  mms_image_local: "assets/mms_test.jpg"          # sent as the MMS attachment
+  mms_image_device: "/sdcard/DCIM/cert_mms_test.jpg"
+
+# --- Data test (script 06) ------------------------------------------
+data_test:
+  disable_wifi: true              # force data onto cellular first
+  url: "https://www.google.com/search?q=network+status"
+  expect_text_any: ["Google", "Search", "results", "www.google"]
+  ping_host: "8.8.8.8"
+  ping_count: 4
+
+# =====================================================================
+# Per-app hooks.  Keyed by package; "default" is the fallback used when
+# the DUT's default app package is not listed here.
+#   - keyevents : tried FIRST (fast path). Empty = skip to UI tap.
+#   - resource_ids / content_desc / text : used by the uiautomator
+#     fallback to locate the Send / Call button.
+# Add your handset's packages by copying a block and adjusting the ids.
+# (Find real ids with:  adb shell uiautomator dump && adb shell cat
+#  /sdcard/window_dump.xml )
+# =====================================================================
+apps:
+  sms:
+    "com.google.android.apps.messaging":        # Google Messages
+      compose_field_id: "com.google.android.apps.messaging:id/compose_message_text"
+      send:
+        keyevents: []
+        resource_ids:
+          - "com.google.android.apps.messaging:id/send_message_button_icon"
+          - "com.google.android.apps.messaging:id/send_message_button"
+        content_desc: ["Send", "Send SMS", "Send message"]
+        text: []
+    "com.samsung.android.messaging":             # Samsung Messages
+      compose_field_id: "com.samsung.android.messaging:id/message_edit_text"
+      send:
+        keyevents: []
+        resource_ids:
+          - "com.samsung.android.messaging:id/send_button"
+          - "com.samsung.android.messaging:id/composer_send_button"
+        content_desc: ["Send", "Send message"]
+        text: []
+    "default":
+      compose_field_id: null
+      send:
+        keyevents: ["61", "66"]                  # TAB then ENTER (best-effort)
+        resource_ids: []
+        content_desc: ["Send", "Send message", "Send SMS", "Send MMS"]
+        text: ["Send", "SEND"]
+
+  dialer:
+    "com.google.android.dialer":                 # Google Phone
+      call:
+        resource_ids: ["com.google.android.dialer:id/dialpad_floating_action_button"]
+        content_desc: ["Call", "dial"]
+        text: []
+      end:
+        keyevents: ["6"]                         # KEYCODE_ENDCALL
+    "com.samsung.android.dialer":                # Samsung Phone
+      call:
+        resource_ids: ["com.samsung.android.dialer:id/dialButton"]
+        content_desc: ["Call"]
+        text: []
+      end:
+        keyevents: ["6"]
+    "default":
+      call:
+        resource_ids: []
+        content_desc: ["Call", "dial"]
+        text: ["Call"]
+      end:
+        keyevents: ["6"]
